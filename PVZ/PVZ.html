@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="utf-8">
+		<title>植物大战僵尸</title>
+		<style>
+			/*CSS样式，调整图片位置，颜色，背景，大小*/
+			#container {
+				width: 950px;
+				/*950像素*/
+				overflow: hidden;
+				/*溢出的部分隐藏*/
+				position: relative;
+				/*定位的参照物就是游戏容器*/
+			}
+
+			#bg {
+				margin-left: -100px;
+				/*左外边距为-100像素*/
+			}
+
+			.card {
+				position: absolute;
+				top: 0;
+				left: 0;
+				z-index:10; /*数值越大，层级越高*/
+			}
+			
+		</style>
+	</head>
+	<body ondragstart="return false"> <!--禁用浏览器自带的拖拽效果-->
+		<div id="container">
+			<img id="bg" src="images/Background.jpg" />
+			<img class="card" onclick="drag(1)" src="images/Peashooter.png" />
+			<img class="card" style="left: 100px;" onclick="drag(2)" src="images/SnowPea.png"/>
+			<img class="card" style="left: 200px;" onclick="drag(3)" src="images/Repeater.png"/>
+			<img class="card" style="left: 300px;" onclick="drag(4)" src="images/SunFlower.png"/>
+			<img class="card" style="left: 400px;" onclick="drag(5)" src="images/Jalapeno.png"/>
+			<img class="card" style="left: 500px;" onclick="drag(6)" src="images/TallNut.png"/>
+			<img class="card" style="left: 600px;" onclick="drag(7)" src="images/GatlingPea.png"/>
+			<img class="card" style="left: 700px;" onclick="drag(8)" src="images/Chomper.png"/>
+		</div>
+
+		<script src="sprites.js"></script><!--引入外部js文件-->
+
+		<script>
+			//纯js方式实现添加僵尸与僵尸移动
+			//定义全局变量
+			var zombies = []; //僵尸数组
+			var zbIndex = 0; //僵尸数组下标
+			var duration = 1000; //数1000个数
+			var counter = 0; //全局计数器
+			var bullets = []; //子弹数组
+			var shooters = []; //射手数组
+			var zbDieNo = 0;//僵尸死亡的数目
+			var suns = [];//定义太阳数组，太阳要走步
+			var tallnuts = [];
+			
+			function shoot(peashooter) { //射击函数
+			if(peashooter.type==4){
+				suns.push(createSun(peashooter,suns.length,sun=>{
+					suns=suns.filter(item=>item!=sun);//从数组中删除
+					container.removeChild(sun);
+					//太阳消失时做加分
+				}));
+			}
+			else{
+			
+					for (var zombie of zombies) {
+						if (zombie.route == peashooter.route && 
+							peashooter.offsetLeft < zombie.offsetLeft + 50) {
+							bullets.push(createBullet(peashooter, bullets.length, bullet => {
+								bullets = bullets.filter(item => item != bullet);
+								container.removeChild(bullet);
+							}));
+							break;
+						}
+					}
+				}
+			}
+			
+			
+			function ChomperEat(chomper){
+							for(var zombie of zombies){
+								if(chomper.route == zombie.route&&chomper.offsetLeft+ 10 > zombie.offsetLeft&&chomper.offsetLeft - 80 < zombie.offsetLeft){
+									setTimeout(function(){
+										zombies = zombies.filter(item=>item!=zombie);
+										container.removeChild(zombie);
+										zbDieNo++;
+										if(zbDieNo > 20){
+											alert('游戏胜利，进入下一关');
+											window.location.reload();
+										}
+									},700);
+									return true;
+								}
+							}
+							return false;
+						}
+						
+			
+			
+			function zombieDie(zombie){//僵尸消失函数
+				setTimeout(function() {
+					zombies = zombies.filter(item => item != zombie); //从数组中删除僵尸
+					container.removeChild(zombie); //尸体消失（从画面中删除僵尸）
+					zbDieNo++;
+					if(zbDieNo>20){//所有僵尸死亡
+						alert('游戏胜利');
+						window.location.reload();
+					}
+				}, 2400);
+				
+			}
+			
+			function boom(bomb){
+				for(var zombie of zombies){
+					if(zombie.route==bomb.route){
+						zombie.src='images/BoomDie.gif';
+						zombie.blood=0;
+						zombieDie(zombie);//调用僵尸消失函数
+						
+					}
+				}	
+			}
+			
+				
+				
+			function drag(type) {
+				
+				if(type==8){
+					createChomper(type,chomper=>{
+						chomper.src='images/Chomper.gif';
+						shooters.push(chomper);
+						//chomperEat(chomper);
+					});
+					
+					return;
+				}
+				
+				if(type==5){
+					createBomb(type,bomb=>{
+						bomb.src='images/Jalapeno.gif';
+						setTimeout(function(){
+							bomb.src='images/JalapenoAttack.gif';
+							bomb.style.left='150px';
+							bomb.style.top=bomb.offsetTop-55+'px';
+							boom(bomb);//僵尸被炸死
+						},650);
+						setTimeout(function(){//2秒后火焰效果消失
+							container.removeChild(bomb);
+						},1700);
+					});
+					return;
+				}
+				
+				if(type==6){
+					createTallnut(type,tallnut=>{
+						tallnut.src='images/TallNut.gif';
+						tallnuts.push(tallnut);
+					})
+					
+					return;
+				}
+				
+				createPeashooter(type,peashooter => {
+					if(type==4){//向日葵
+						peashooter.timer=setInterval(function(){
+							shoot(peashooter);
+						},4000);
+						shoot(peashooter);
+					}
+					else{
+						peashooter.timer = setInterval(function() {//普通射手
+							//使用timer来记录这个定时器
+							shoot(peashooter);
+						}, 2000); //子线程中每隔2秒发射一颗子弹
+						shoot(peashooter); //种植之后先立即射出一颗子弹
+					
+						if(type==3){//双发射手
+							setTimeout(function(){//延时器
+								peashooter.timer2 = setInterval(function() {
+									//使用timer来记录这个定时器
+									shoot(peashooter);
+								}, 2000); //子线程中每隔2秒发射一颗子弹
+								shoot(peashooter); //种植之后先立即射出一颗子弹
+							},100);//等0.1s
+						}
+						if(type==7){//机枪射手
+							setTimeout(function(){
+								peashooter.timer3=setInterval(function(){
+									shoot(peashooter);
+								},200);
+								shoot(peashooter);
+							},100);
+						}
+					}
+					shooters.push(peashooter);//把植物放入植物数组中(除了炸弹)
+					console.log('我种下了植物')
+				});
+			}
+			
+			window.onload = function() { //js主函数，打开网页立即调用网页主函数
+				setInterval(function() {
+					//生产(添加)
+					addSprites();
+					//走步（移动）
+					spriteStep();
+					//碰撞
+					onHitting();
+				}, 100 / 8); //开启一个定时器，每隔125ms调用function函数
+			}
+			
+			
+			function addSprites() {
+				if (zbIndex > 20) {
+					return;
+				}
+				counter++; //只要僵尸不到20，就要产生新的僵尸
+				if (parseInt(counter / duration) >= zbIndex) {
+					zombies.push(createZombie(zbIndex,function(){
+						alert('戴夫的脑袋被僵尸吃掉了');
+						window.location.reload();//网页窗口.位置.重新加载（即刷新页面）
+						
+						
+					}));
+					
+					if (zbIndex == 5) { //此时，先出现第一波僵尸
+						duration = 100; //此时，数100个数为1个单位,第一大波僵尸
+						counter = duration * zbIndex; //数要根据duration归位
+					}
+					if (zbIndex == 10) { //第十一个僵尸
+						duration = 2000;
+						counter = duration * zbIndex; //归位
+					}
+					if (zbIndex == 11) {
+						duration = 100; //第二大波僵尸
+						counter = duration * zbIndex;
+					}
+					zbIndex++;
+				}
+			}
+			
+			
+
+			function spriteStep() {
+				for (var zombie of zombies) {
+					zombie.step();
+				}
+				for (var bullet of bullets) {
+					bullet.step();
+				}
+				for(var sun of suns){
+					sun.step();
+				}
+			}
+
+			function hitZombie(bullet) {
+				for (var zombie of zombies) {
+					if (bullet.route == zombie.route &&
+						bullet.offsetLeft - 50 > zombie.offsetLeft && 
+						bullet.offsetLeft - 140 < zombie.offsetLeft) {
+						zombie.blood--;
+						if(bullet.type==2){//如果僵尸被寒冰子弹攻击
+							zombie.speed=1;//僵尸减速
+						}
+						if(zombie.blood==9){//
+							zombie.src=zombie.src.endsWith('Zombie.gif')?
+							'images/Zombie.gif':
+							'images/ZombieAttack.gif';
+						}
+						if (zombie.blood == 0) { //僵尸似了
+							var head = createHead(zombie)
+							zombie.src=
+							zombie.src.endsWith('Zombie.gif')?'images/ZombieLostHead.gif':'images/ZombieLostHeadAttack.gif';
+								setTimeout(function() { //延时器
+								zombie.src = 'images/ZombieDie.gif';
+								container.removeChild(head);
+							}, 1000); //死亡后延时挺立1s，之后死亡，头消失
+							zombieDie(zombie);//僵尸消失函数
+						} else { //僵尸没似
+							zombie.style.opacity = 0.9; //受到攻击让僵尸透明一点
+							setTimeout(function() {
+								zombie.style.opacity = 1;
+							}, 100); //0.1秒复原
+
+						}
+						return true; //子弹击中僵尸
+					}
+				}
+				return false; //子弹未击中僵尸
+			}
+
+			function onHitting() {
+				for (var bullet of bullets) {
+					if (hitZombie(bullet)) {
+						bullet.src = 'images/BulletHit.gif'; //出现子弹碎裂的效果
+					}
+				}
+				for (var zombie of zombies) {
+					var peashooter = eatPlantBy(zombie);
+					if (peashooter && zombie.src.endsWith('Zombie.gif')) { //植物在被僵尸攻击，且僵尸还在走路
+						if(zombie.blood<10){
+							zombie.src = 'images/ZombieAttack.gif';
+					}
+					else if(zombie.status==5){//血量够，看身份
+						zombie.src='images/BucketheadZombieAttack.gif';
+					}
+					else{
+						zombie.src='images/ConeheadZombieAttack.gif';
+					}
+						peashooter.attack.push(zombie.id); //记录攻击僵尸的id
+					} else if (peashooter && peashooter.blood == 0) { //植物似了
+						if(peashooter.timer)clearInterval(peashooter.timer); //清除计时器,停止发射子弹
+						if(peashooter.timer2)clearInterval(peashooter.timer2);
+						if(peashooter.timer3)clearInterval(peashooter.timer3);
+						shooters.splice(peashooter.index, 1);
+						container.removeChild(peashooter);
+						for (var id of peashooter.attack) {
+							var zzz = document.getElementById(id);
+							if (zzz&&zzz.blood>0&&zzz.blood<10) { //普通僵尸
+								zzz.src = 'images/Zombie.gif';
+							}
+							else if(zzz&&zzz.blood>0&&zzz.status==5){//铁桶僵尸
+								zzz.src='images/BucketheadZombie.gif';
+							}
+							else if(zzz&&zzz.blood>0){//路障僵尸
+								zzz.src='images/ConeheadZombie.gif';
+							}
+						}
+					} else if (peashooter) { //僵尸正在攻击植物
+						if(zombie.src.endsWith('Attack.gif')){
+							peashooter.blood--; //植物掉血
+						}
+					}
+				}
+				for (var zombie of zombies) {
+					var tallnut = eatNutBy(zombie);
+					if (tallnut && zombie.src.endsWith('Zombie.gif')) { //植物在被僵尸攻击，且僵尸还在走路
+						if(zombie.blood<10){
+							zombie.src = 'images/ZombieAttack.gif';
+					}
+					else if(zombie.status==5){//血量够，看身份
+						zombie.src='images/BucketheadZombieAttack.gif';
+					}
+					else{
+						zombie.src='images/ConeheadZombieAttack.gif';
+					}
+						tallnut.attacks.push(zombie.id);
+					} else if (tallnut && tallnut.blood == 0) { //植物似了
+						tallnuts.splice(tallnut.index, 1);
+						container.removeChild(tallnut);
+						for (var id of tallnut.attacks) {
+							var zzz = document.getElementById(id);
+							if (zzz&&zzz.blood>0&&zzz.blood<10) { //普通僵尸
+								zzz.src = 'images/Zombie.gif';
+							}
+							else if(zzz&&zzz.blood>0&&zzz.status==5){//铁桶僵尸
+								zzz.src='images/BucketheadZombie.gif';
+							}
+							else if(zzz&&zzz.blood>0){//路障僵尸
+								zzz.src='images/ConeheadZombie.gif';
+							}
+						}
+					} else if (tallnut) { //僵尸正在攻击植物
+						if(zombie.src.endsWith('Attack.gif')){
+							tallnut.blood--; //植物掉血
+							if(tallnut.blood<=2000)
+							{
+								tallnut.src='images/TallnutCracked1.gif';
+							}
+							if(tallnut.blood<=1000)
+							{
+								tallnut.src='images/TallnutCracked2.gif';
+							}
+						}
+					}
+				}
+				for(let chomper of shooters){
+									if(chomper.type == 8&&chomper.src.endsWith('Chomper.gif')&&ChomperEat(chomper)){
+										chomper.src = 'images/ChomperAttack.gif';
+										setTimeout(function(){
+											chomper.src = 'images/ChomperDigest.gif';
+										},700);
+										setTimeout(function(){
+											// chomper.src = 'Chomper/ChomperDigest.gif';
+											chomper.src = 'images/Chomper.gif';
+										},20000);
+									}
+								}
+			}
+			
+			
+			function eatPlantBy(zombie) {
+				for (var i in shooters) {
+					//数组下标 in 数组
+					var peashooter = shooters[i];
+					console.log(peashooter.offsetLeft - 40, peashooter.offsetLeft - 100, zombie.offsetLeft)
+					if (peashooter.route == zombie.route && 
+						peashooter.offsetLeft - 40 > zombie.offsetLeft 
+						&& peashooter.offsetLeft - 100 < zombie.offsetLeft) { //植物与僵尸相撞
+						
+						peashooter.index = i; //记录植物在数组中的位置,即数组下标
+						return peashooter; //把被吃的植物返回
+					}
+				}
+				return null; //植物目前安全
+				
+			}
+			
+			
+			
+			function eatNutBy(zombie) {
+				for (var i in tallnuts) {
+					//数组下标 in 数组
+					var tallnut = tallnuts[i];
+					console.log(tallnut.offsetLeft - 40, tallnut.offsetLeft - 100, zombie.offsetLeft)
+					if (tallnut.route == zombie.route && 
+						tallnut.offsetLeft - 20 > zombie.offsetLeft 
+						&& tallnut.offsetLeft - 110 < zombie.offsetLeft) { //植物与僵尸相撞
+						
+						tallnut.index = i; //记录植物在数组中的位置,即数组下标
+						return tallnut; //把被吃的植物返回
+					}
+				}
+				return null; //植物目前安全
+				
+			}
+			
+			
+		</script>
+	</body>
+</html>
